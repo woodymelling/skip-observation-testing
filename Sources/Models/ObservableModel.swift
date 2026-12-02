@@ -6,12 +6,17 @@
 //
 
 import Observation
+import Sharing
 
 @Observable
 public class CounterModel {
     public init() {}
 
     public var count = 0
+    public var flag = false
+
+    @ObservationIgnored
+    @Shared(.inMemory("count")) public var sharedCount = 0
 
     public func increment() {
         count += 1

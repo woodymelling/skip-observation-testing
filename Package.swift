@@ -13,14 +13,21 @@ let package = Package(
         .package(url: "https://github.com/skiptools/skip.git", branch: "feature/body-observation-tracking"),
         .package(url: "https://github.com/skiptools/skip-fuse-ui.git", branch: "feature/body-observation-tracking"),
         .package(url: "https://github.com/skiptools/skip-model", branch: "feature/body-observation-tracking"),
-        
+
+        .package(url: "https://github.com/pointfreeco/swift-sharing", from: "2.0.0"),
     ],
     targets: [
         .target(name: "ObservationTesting", dependencies: [
             .product(name: "SkipFuseUI", package: "skip-fuse-ui"),
-            "Models"
+            "Models",
+            .product(name: "Sharing", package: "swift-sharing"),
         ], resources: [.process("Resources")], plugins: [.plugin(name: "skipstone", package: "skip")]),
 
-        .target(name: "Models")
+            .target(
+                name: "Models",
+                dependencies: [
+                    .product(name: "Sharing", package: "swift-sharing"),
+                ]
+            )
     ]
 )

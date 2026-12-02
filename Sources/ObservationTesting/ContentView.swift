@@ -38,41 +38,66 @@ struct ContentView: View {
     }
 }
 
+import Sharing
+
 struct CounterView: View {
-    let model = CounterModel()
+    @Bindable var model = CounterModel()
+
+    @Shared(.inMemory("count")) var sharedCount = 0
 
     var body: some View {
         List {
-            Text("Count: \(model.count)")
-                .font(.largeTitle)
 
-            Button("+") {
-                model.increment()
+            Section("@Observable Model in different module") {
+                Text("Count: \(model.count)")
+                    .font(.largeTitle)
+
+                Button("+") {
+                    model.increment()
+                }
+                Button("-") {
+                    model.decrement()
+                }
+                Toggle("Flag \(model.flag ? "On" : "Off")", isOn: $model.flag)
+                Text("Shared Count from @Observable: \(model.sharedCount)")
+                    .font(.headline)
             }
-            Button("-") {
-                model.decrement()
+
+            Section("swift-sharing value") {
+                Text("Count: \(sharedCount)")
+                    .font(.largeTitle)
+
+                Button("+") {
+                    $sharedCount.withLock { $0 += 1 }
+                }
+                Button("-") {
+                    $sharedCount.withLock { $0 -= 1 }
+                }
             }
         }
 
     }
 }
 
+enum ObservationExercise: Hashable {
+    case navigationTitle
+}
+
 struct ItemListView : View {
     @Environment(ViewModel.self) var viewModel: ViewModel
+    @State var titleCounter = CounterModel()
 
     var body: some View {
         List {
-            ForEach(viewModel.items) { item in
-                NavigationLink(value: item) {
-                    Label {
-                        Text(item.itemTitle)
-                    } icon: {
-                        if item.favorite {
-                            Image(systemName: "star.fill")
-                                .foregroundStyle(.yellow)
-                        }
-                    }
+            Section("Observation") {
+                NavigationLink("Live navigation title", value: ObservationExercise.navigationTitle)
+                Button("Increment title count") {
+                    titleCounter.increment()
                 }
+            }
+
+            ForEach(viewModel.items) { item in
+                ItemRow(item: item)
             }
             .onDelete { offsets in
                 viewModel.items.remove(atOffsets: offsets)
@@ -85,6 +110,17 @@ struct ItemListView : View {
             ItemView(item: item)
                 .navigationTitle(item.itemTitle)
         }
+        .navigationDestination(for: ObservationExercise.self) { _ in
+            Text("Tap Increment to update the navigation title.")
+                .navigationTitle(Text("Count: \(titleCounter.count)"))
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Increment") {
+                            titleCounter.increment()
+                        }
+                    }
+                }
+        }
         .toolbar {
             ToolbarItemGroup {
                 Button {
@@ -95,6 +131,39 @@ struct ItemListView : View {
                     Label("Add", systemImage: "plus")
                 }
             }
+        }
+    }
+}
+
+struct ItemRow: View {
+    let item: Item
+    @State var counter = CounterModel()
+
+    var body: some View {
+        let renderStamp = String(UUID().uuidString.prefix(8))
+
+        HStack {
+            NavigationLink(value: item) {
+                VStack(alignment: .leading) {
+                    Label {
+                        Text(item.itemTitle)
+                    } icon: {
+                        if item.favorite {
+                            Image(systemName: "star.fill")
+                                .foregroundStyle(.yellow)
+                        }
+                    }
+
+                    Text("Count \(counter.count) · Render \(renderStamp)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Button("Increment") {
+                counter.increment()
+            }
+            .buttonStyle(.borderless)
         }
     }
 }

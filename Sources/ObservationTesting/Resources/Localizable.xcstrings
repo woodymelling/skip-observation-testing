@@ -4,6 +4,9 @@
     "-" : {
 
     },
+    "@Observable Model in different module" : {
+
+    },
     "%lld Items" : {
       "comment" : "Header title for a list that contains the number of items",
       "localizations" : {
@@ -123,6 +126,16 @@
         }
       }
     },
+    "Count %lld · Render %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Count %1$lld · Render %2$@"
+          }
+        }
+      }
+    },
     "Count: %lld" : {
 
     },
@@ -213,6 +226,9 @@
         }
       }
     },
+    "Flag %@" : {
+
+    },
     "Hello [%@](https://skip.dev)!" : {
       "comment" : "Welcome tab contents",
       "extractionState" : "stale",
@@ -272,6 +288,12 @@
         }
       }
     },
+    "Increment" : {
+
+    },
+    "Increment title count" : {
+
+    },
     "Light" : {
       "comment" : "Menu item indicating that the appearance should be in light mode",
       "localizations" : {
@@ -300,6 +322,9 @@
           }
         }
       }
+    },
+    "Live navigation title" : {
+
     },
     "Name" : {
       "comment" : "Placeholder title for the Name field in a form",
@@ -358,6 +383,9 @@
           }
         }
       }
+    },
+    "Observation" : {
+
     },
     "Powered by [Skip](https://skip.dev)" : {
       "comment" : "Link markdown text for the Powered by… label",
@@ -446,6 +474,12 @@
         }
       }
     },
+    "Shared Count from @Observable: %lld" : {
+
+    },
+    "swift-sharing value" : {
+
+    },
     "System" : {
       "comment" : "Menu item indicating that the appearance should be in the default system mode",
       "localizations" : {
@@ -474,6 +508,9 @@
           }
         }
       }
+    },
+    "Tap Increment to update the navigation title." : {
+
     },
     "Title" : {
       "comment" : "Label for the item editor form indicating the title of the item",
