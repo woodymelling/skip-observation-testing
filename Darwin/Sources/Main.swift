@@ -9,6 +9,10 @@ private typealias AppDelegate = ObservationTestingAppDelegate
     @AppDelegateAdaptor(AppMainDelegate.self) var appDelegate
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        AppDelegate.shared.onInit()
+    }
+
     var body: some Scene {
         WindowGroup {
             AppRootView()
@@ -42,11 +46,6 @@ typealias AppType = NSApplication
     let application = AppType.shared
 
     #if canImport(UIKit)
-    func application(_ application: UIApplication, willFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
-        AppDelegate.shared.onInit()
-        return true
-    }
-
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         AppDelegate.shared.onLaunch()
         return true
@@ -70,10 +69,6 @@ typealias AppType = NSApplication
         NotificationCenter.default.post(name: NSNotification.Name("didFailToRegisterForRemoteNotificationsWithError"), object: application, userInfo: ["error": error])
     }
     #elseif canImport(AppKit)
-    func applicationWillFinishLaunching(_ notification: Notification) {
-        AppDelegate.shared.onInit()
-    }
-
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppDelegate.shared.onLaunch()
     }

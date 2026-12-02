@@ -81,6 +81,7 @@ struct CounterView: View {
 
 enum ObservationExercise: Hashable {
     case navigationTitle
+    case sqliteData
 }
 
 struct ItemListView : View {
@@ -94,6 +95,8 @@ struct ItemListView : View {
                 Button("Increment title count") {
                     titleCounter.increment()
                 }
+                NavigationLink("SQLiteData", value: ObservationExercise.sqliteData)
+                    .accessibilityIdentifier("sqlite-data-exercise")
             }
 
             ForEach(viewModel.items) { item in
@@ -110,16 +113,21 @@ struct ItemListView : View {
             ItemView(item: item)
                 .navigationTitle(item.itemTitle)
         }
-        .navigationDestination(for: ObservationExercise.self) { _ in
-            Text("Tap Increment to update the navigation title.")
-                .navigationTitle(Text("Count: \(titleCounter.count)"))
-                .toolbar {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Increment") {
-                            titleCounter.increment()
+        .navigationDestination(for: ObservationExercise.self) { exercise in
+            switch exercise {
+            case .navigationTitle:
+                Text("Tap Increment to update the navigation title.")
+                    .navigationTitle(Text("Count: \(titleCounter.count)"))
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Increment") {
+                                titleCounter.increment()
+                            }
                         }
                     }
-                }
+            case .sqliteData:
+                SQLiteDataExercise()
+            }
         }
         .toolbar {
             ToolbarItemGroup {
@@ -139,6 +147,7 @@ struct ItemRow: View {
     let item: Item
     @State var counter = CounterModel()
 
+    // Does a test to ensure ForEach Observation doesn't cause over-render on other rows
     var body: some View {
         let renderStamp = String(UUID().uuidString.prefix(8))
 
@@ -159,6 +168,8 @@ struct ItemRow: View {
                         .foregroundStyle(.secondary)
                 }
             }
+
+            Spacer()
 
             Button("Increment") {
                 counter.increment()

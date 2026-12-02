@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import platform
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+
+SQLITE_RELEASE = "3540100"
+SQLITE_SHA3 = "92281c86e2957f9b9305890f9ac04204caa7b677cc868dc326d942689df28e30"
+SQLITE_SOURCE = f"sqlite-amalgamation-{SQLITE_RELEASE}"
+SQLITE_FLAGS = (
+    "-O2",
+    "-fPIC",
+    "-DNDEBUG",
+    "-DSQLITE_ENABLE_FTS5",
+    "-DSQLITE_ENABLE_SNAPSHOT",
+    "-DSQLITE_ENABLE_COLUMN_METADATA",
+)
+ANDROID_COMPILER_TRIPLES = {
+    "aarch64": "aarch64-linux-android",
+    "x86_64": "x86_64-linux-android",
+    "armv7": "armv7a-linux-androideabi",
+}
+
+
+def android_ndk():
+    if ndk_home := os.environ.get("ANDROID_NDK_HOME"):
+        return Path(ndk_home).resolve()
+
+    sdk_home = Path(
+        os.environ.get("ANDROID_HOME")
+        or os.environ.get("ANDROID_SDK_ROOT")
+        or Path.home() / "Library/Android/sdk"
+    )
+    installs = [
+        path for path in (sdk_home / "ndk").glob("*")
+        if path.name.replace(".", "").isdigit()
+        and (path / "source.properties").is_file()
+    ]
+    if not installs:
+        raise RuntimeError(f"No Android NDK found in {sdk_home / 'ndk'}")
+    return max(installs, key=lambda path: tuple(map(int, path.name.split("."))))
+
+
+def build_sqlite(ndk, arch, api):
+    root = Path(__file__).resolve().parents[1] / ".build" / "android-sqlite"
+    source = root / SQLITE_SOURCE
+    signature = hashlib.sha256(
+        repr((str(ndk), (ndk / "source.properties").read_text(), SQLITE_FLAGS)).encode()
+    ).hexdigest()[:16]
+    library = source / signature / f"{arch}-{api}"
+    archive = library / "libsqlite3.a"
+    root.mkdir(parents=True, exist_ok=True)
+
+    with (root / "build.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if archive.is_file() and (source / "sqlite3.h").is_file():
+            return source, library
+
+        toolchain = next((ndk / "toolchains/llvm/prebuilt").glob("*/bin"), None)
+        if toolchain is None:
+            raise RuntimeError(f"No LLVM toolchain found in {ndk}")
+        clang = toolchain / f"{ANDROID_COMPILER_TRIPLES[arch]}{api}-clang"
+
+        with tempfile.TemporaryDirectory(prefix="build-", dir=root) as build_path:
+            build = Path(build_path)
+            if not (source / "sqlite3.c").is_file() or not (source / "sqlite3.h").is_file():
+                download = build / "sqlite.zip"
+                subprocess.run(
+                    [
+                        "/usr/bin/curl", "--disable", "--fail", "--location",
+                        "--silent", "--show-error", "--retry", "2",
+                        "--output", str(download),
+                        f"https://sqlite.org/2026/{SQLITE_SOURCE}.zip",
+                    ],
+                    check=True,
+                )
+                if hashlib.sha3_256(download.read_bytes()).hexdigest() != SQLITE_SHA3:
+                    raise RuntimeError("SQLite source archive checksum mismatch")
+                source.mkdir(parents=True, exist_ok=True)
+                with zipfile.ZipFile(download) as release:
+                    for name in ("sqlite3.c", "sqlite3.h"):
+                        extracted = build / name
+                        extracted.write_bytes(release.read(f"{SQLITE_SOURCE}/{name}"))
+                        extracted.replace(source / name)
+
+            print(f"Building bundled SQLite for Android {arch} (API {api})", flush=True)
+            obj = build / "sqlite3.o"
+            subprocess.run(
+                [clang, *SQLITE_FLAGS, "-c", source / "sqlite3.c", "-o", obj],
+                check=True,
+            )
+            subprocess.run(
+                [toolchain / "llvm-ar", "rcs", build / archive.name, obj],
+                check=True,
+            )
+            library.mkdir(parents=True, exist_ok=True)
+            (build / archive.name).replace(archive)
+
+    return source, library
+
+
+def main():
+    runner = os.environ["SKIP_SQLITE_RUNNER"]
+    args = sys.argv[1:]
+    if args[:2] != ["android", "build"]:
+        os.execv(runner, [runner, *args])
+
+    ndk = android_ndk()
+    env = os.environ | {
+        "ANDROID_NDK_HOME": str(ndk),
+        "SKIP_COMMAND_OVERRIDE": runner,
+    }
+    arch_position = args.index("--arch") + 1
+    configuration = args[args.index("--configuration") + 1]
+    api = args[args.index("--android-api-level") + 1] if "--android-api-level" in args else "28"
+    current_arch = "aarch64" if platform.machine() in ("arm64", "aarch64") else "x86_64"
+    arch = args[arch_position]
+    export_archs = os.environ.get("SKIP_EXPORT_ARCHS")
+    if arch == "automatic":
+        archs = export_archs.split(",") if export_archs else (
+            list(ANDROID_COMPILER_TRIPLES) if configuration == "release" else [current_arch]
+        )
+    elif arch in ("all", "default"):
+        archs = list(ANDROID_COMPILER_TRIPLES)
+    else:
+        archs = [current_arch if arch == "current" else arch]
+
+    for arch in archs:
+        headers, library = build_sqlite(ndk, arch, api)
+        args[arch_position] = arch
+        subprocess.run(
+            [
+                runner, *args, "-Xcc", f"-I{headers}",
+                "-Xlinker", f"-L{library}",
+            ],
+            env=env,
+            check=True,
+        )
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except subprocess.CalledProcessError as error:
+        sys.exit(error.returncode)
+    except (KeyError, OSError, RuntimeError, ValueError) as error:
+        sys.exit(f"error: Android SQLite: {error}")

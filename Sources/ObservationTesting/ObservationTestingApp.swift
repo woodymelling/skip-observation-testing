@@ -1,5 +1,6 @@
 import Foundation
 import SkipFuse
+import SQLiteData
 import SwiftUI
 
 /// A logger for the ObservationTesting module.
@@ -30,6 +31,9 @@ let logger: Logger = Logger(subsystem: "fm.woody.observation-testing", category:
     }
 
     /* SKIP @bridge */public func onInit() {
+        try! prepareDependencies {
+            try $0.bootstrapDatabase()
+        }
         logger.debug("onInit")
     }
 

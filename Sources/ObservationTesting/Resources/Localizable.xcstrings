@@ -139,6 +139,16 @@
     "Count: %lld" : {
 
     },
+    "Counter %lld: %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Counter %1$lld: %2$lld"
+          }
+        }
+      }
+    },
     "Dark" : {
       "comment" : "Menu item indicating that the appearance should be in dark mode",
       "localizations" : {
@@ -477,6 +487,9 @@
     "Shared Count from @Observable: %lld" : {
 
     },
+    "SQLiteData" : {
+
+    },
     "swift-sharing value" : {
 
     },
@@ -508,6 +521,9 @@
           }
         }
       }
+    },
+    "Tap Add to insert a counter." : {
+
     },
     "Tap Increment to update the navigation title." : {
 
